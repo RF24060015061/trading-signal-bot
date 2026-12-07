@@ -124,10 +124,18 @@ def receive_signal():
 @app.route("/signals", methods=["GET"])
 def get_signals():
     if not SIGNALS_FILE.exists():
-        return jsonify({"signals": []}), 200
+        return jsonify({"signals": [], "count": 0}), 200
 
     with open(SIGNALS_FILE, "r") as file:
         signals = json.load(file)
+
+    market = request.args.get("market")
+
+    if market:
+        signals = [
+            signal for signal in signals
+            if signal["market"].lower() == market.lower()
+        ]
 
     return jsonify({
         "count": len(signals),
