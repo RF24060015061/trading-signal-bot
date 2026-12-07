@@ -19,3 +19,6 @@ __pycache__/
 
 # Test cache
 .pytest_cache/
+
+# Generated trading signals
+data/signals.json

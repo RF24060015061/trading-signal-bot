@@ -1,8 +1,18 @@
 
+import json
+import uuid
+from pathlib import Path
+
 from flask import Flask, request, jsonify
 from datetime import datetime, timezone
 
 app = Flask(__name__)
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+SIGNALS_FILE = DATA_DIR / "signals.json"
+
+DATA_DIR.mkdir(exist_ok=True)
 
 VALID_TIMEFRAMES = ["5m", "15m", "1h", "4h"]
 VALID_DIRECTIONS = ["BUY", "SELL"]
@@ -18,8 +28,25 @@ REQUIRED_FIELDS = [
 ]
 
 
-def validate_signal(signal):
+def save_signal(signal):
+    DATA_DIR.mkdir(exist_ok=True)
 
+    if SIGNALS_FILE.exists():
+        with open(SIGNALS_FILE, "r") as file:
+            signals = json.load(file)
+    else:
+        signals = []
+
+    signal["id"] = str(uuid.uuid4())
+    signals.append(signal)
+
+    with open(SIGNALS_FILE, "w") as file:
+        json.dump(signals, file, indent=4)
+
+    return signal
+
+
+def validate_signal(signal):
     if not isinstance(signal, dict):
         return False, "Signal must be a JSON object"
 
@@ -50,7 +77,7 @@ def validate_signal(signal):
     except (ValueError, TypeError):
         return False, "Prices must be numeric"
 
-    if not all(map(lambda value: value > 0, [entry, stop_loss, take_profit])):
+    if not all(value > 0 for value in [entry, stop_loss, take_profit]):
         return False, "Prices must be greater than zero"
 
     if signal["direction"] == "BUY":
@@ -74,7 +101,6 @@ def home():
 
 @app.route("/webhook", methods=["POST"])
 def receive_signal():
-
     signal = request.get_json(silent=True)
 
     valid, message = validate_signal(signal)
@@ -84,12 +110,28 @@ def receive_signal():
 
     signal["received_at"] = datetime.now(timezone.utc).isoformat()
 
+    signal = save_signal(signal)
+
     print("\nNew validated trading signal:")
     print(signal)
 
     return jsonify({
         "message": message,
         "signal": signal
+    }), 200
+
+
+@app.route("/signals", methods=["GET"])
+def get_signals():
+    if not SIGNALS_FILE.exists():
+        return jsonify({"signals": []}), 200
+
+    with open(SIGNALS_FILE, "r") as file:
+        signals = json.load(file)
+
+    return jsonify({
+        "count": len(signals),
+        "signals": signals
     }), 200
 
 
