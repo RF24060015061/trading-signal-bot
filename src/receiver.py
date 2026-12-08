@@ -145,6 +145,14 @@ def get_signals():
             if signal["timeframe"].lower() == timeframe.lower()
         ]
 
+    direction = request.args.get("direction")
+
+    if direction:
+        signals = [
+            signal for signal in signals
+            if signal["direction"].lower() == direction.lower()
+        ]
+
     return jsonify({
         "count": len(signals),
         "signals": signals
