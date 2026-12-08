@@ -198,6 +198,29 @@ def update_signal_status(signal_id):
             }), 200
 
     return jsonify({"error": "Signal not found"}), 404
-    
+@app.route("/signals/<signal_id>", methods=["DELETE"])
+def delete_signal(signal_id):
+    if not SIGNALS_FILE.exists():
+        return jsonify({"error": "No signals found"}), 404
+
+    with open(SIGNALS_FILE, "r") as file:
+        signals = json.load(file)
+
+    updated_signals = [
+        signal for signal in signals
+        if signal["id"] != signal_id
+    ]
+
+    if len(updated_signals) == len(signals):
+        return jsonify({"error": "Signal not found"}), 404
+
+    with open(SIGNALS_FILE, "w") as file:
+        json.dump(updated_signals, file, indent=4)
+
+    return jsonify({
+        "message": "Signal deleted successfully",
+        "remaining_count": len(updated_signals)
+    }), 200
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
