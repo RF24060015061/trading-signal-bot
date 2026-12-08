@@ -153,10 +153,18 @@ def get_signals():
             if signal["direction"].lower() == direction.lower()
         ]
 
+    strategy = request.args.get("strategy")
+
+    if strategy:
+        signals = [
+            signal for signal in signals
+            if signal["strategy"].lower() == strategy.lower()
+        ]
+
     return jsonify({
         "count": len(signals),
         "signals": signals
     }), 200
-
+    
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
