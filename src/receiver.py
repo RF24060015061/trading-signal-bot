@@ -38,6 +38,7 @@ def save_signal(signal):
         signals = []
 
     signal["id"] = str(uuid.uuid4())
+    signal["status"] = "ACTIVE"
     signals.append(signal)
 
     with open(SIGNALS_FILE, "w") as file:
@@ -165,6 +166,38 @@ def get_signals():
         "count": len(signals),
         "signals": signals
     }), 200
+@app.route("/signals/<signal_id>/status", methods=["PUT"])
+def update_signal_status(signal_id):
+    if not SIGNALS_FILE.exists():
+        return jsonify({"error": "No signals found"}), 404
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict) or "status" not in data:
+        return jsonify({"error": "Status is required"}), 400
+
+    allowed_statuses = ["ACTIVE", "TP HIT", "SL HIT", "CANCELLED"]
+    new_status = data["status"]
+
+    if new_status not in allowed_statuses:
+        return jsonify({"error": "Invalid status"}), 400
+
+    with open(SIGNALS_FILE, "r") as file:
+        signals = json.load(file)
+
+    for signal in signals:
+        if signal["id"] == signal_id:
+            signal["status"] = new_status
+
+            with open(SIGNALS_FILE, "w") as file:
+                json.dump(signals, file, indent=4)
+
+            return jsonify({
+                "message": "Signal status updated successfully",
+                "signal": signal
+            }), 200
+
+    return jsonify({"error": "Signal not found"}), 404
     
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
