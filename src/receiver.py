@@ -4,7 +4,7 @@ import uuid
 from pathlib import Path
 
 from flask import Flask, request, jsonify
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 app = Flask(__name__)
 
@@ -27,7 +27,17 @@ REQUIRED_FIELDS = [
     "take_profit"
 ]
 
+def expire_signals(signals):
+    now = datetime.now(timezone.utc)
 
+    for signal in signals:
+        if signal.get("status") == "ACTIVE" and "expires_at" in signal:
+            expiry_time = datetime.fromisoformat(signal["expires_at"])
+
+            if expiry_time <= now:
+                signal["status"] = "EXPIRED"
+
+    return signals
 def save_signal(signal):
     DATA_DIR.mkdir(exist_ok=True)
 
@@ -39,6 +49,10 @@ def save_signal(signal):
 
     signal["id"] = str(uuid.uuid4())
     signal["status"] = "ACTIVE"
+    signal["expires_at"] = (
+        datetime.now(timezone.utc) + timedelta(hours=24)
+    ).isoformat()
+
     signals.append(signal)
 
     with open(SIGNALS_FILE, "w") as file:
@@ -124,11 +138,16 @@ def receive_signal():
 
 @app.route("/signals", methods=["GET"])
 def get_signals():
+
     if not SIGNALS_FILE.exists():
         return jsonify({"signals": [], "count": 0}), 200
 
     with open(SIGNALS_FILE, "r") as file:
         signals = json.load(file)
+        signals = expire_signals(signals)
+
+    with open(SIGNALS_FILE, "w") as file:
+        json.dump(signals, file, indent=4)
 
     market = request.args.get("market")
 
