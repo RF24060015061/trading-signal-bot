@@ -136,6 +136,7 @@ def receive_signal():
     }), 200
 
 
+
 @app.route("/signals", methods=["GET"])
 def get_signals():
 
@@ -181,10 +182,19 @@ def get_signals():
             if signal["strategy"].lower() == strategy.lower()
         ]
 
+    status = request.args.get("status")
+
+    if status:
+        signals = [
+            signal for signal in signals
+            if signal.get("status", "").lower() == status.lower()
+        ]
+
     return jsonify({
         "count": len(signals),
         "signals": signals
     }), 200
+
 @app.route("/signals/<signal_id>/status", methods=["PUT"])
 def update_signal_status(signal_id):
     if not SIGNALS_FILE.exists():
