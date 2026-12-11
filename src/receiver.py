@@ -244,6 +244,49 @@ def update_signal_status(signal_id):
             }), 200
 
         return jsonify({"error": "Signal not found"}), 404
+   
+@app.route("/signals/<signal_id>", methods=["PUT"])
+def update_signal(signal_id):
+
+    if not SIGNALS_FILE.exists():
+        return jsonify({"error": "No signals found"}), 404
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict) or not data:
+        return jsonify({"error": "Update data is required"}), 400
+
+    allowed_fields = set(REQUIRED_FIELDS)
+
+    if not set(data.keys()).issubset(allowed_fields):
+        return jsonify({"error": "Invalid update fields"}), 400
+
+    with open(SIGNALS_FILE, "r") as file:
+        signals = json.load(file)
+
+    for signal in signals:
+        if signal["id"] == signal_id:
+
+            updated_signal = signal.copy()
+            updated_signal.update(data)
+
+            is_valid, message = validate_signal(updated_signal)
+
+            if not is_valid:
+                return jsonify({"error": message}), 400
+
+            signal.update(data)
+
+            with open(SIGNALS_FILE, "w") as file:
+                json.dump(signals, file, indent=4)
+
+            return jsonify({
+                "message": "Signal updated successfully",
+                "signal": signal
+            }), 200
+
+    return jsonify({"error": "Signal not found"}), 404
+     
 @app.route("/signals/<signal_id>", methods=["GET"])
 def get_signal_by_id(signal_id):
 
