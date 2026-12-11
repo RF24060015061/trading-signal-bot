@@ -250,6 +250,37 @@ def delete_signal(signal_id):
         "message": "Signal deleted successfully",
         "remaining_count": len(updated_signals)
     }), 200
+@app.route("/statistics", methods=["GET"])
+def get_statistics():
 
+    if not SIGNALS_FILE.exists():
+        return jsonify({
+            "total": 0,
+            "active": 0,
+            "expired": 0,
+            "tp_hit": 0,
+            "sl_hit": 0,
+            "cancelled": 0
+        }), 200
+
+    with open(SIGNALS_FILE, "r") as file:
+        signals = json.load(file)
+
+    signals = expire_signals(signals)
+
+    with open(SIGNALS_FILE, "w") as file:
+        json.dump(signals, file, indent=4)
+
+    statistics = {
+        "total": len(signals),
+        "active": sum(1 for s in signals if s.get("status") == "ACTIVE"),
+        "expired": sum(1 for s in signals if s.get("status") == "EXPIRED"),
+        "tp_hit": sum(1 for s in signals if s.get("status") == "TP HIT"),
+        "sl_hit": sum(1 for s in signals if s.get("status") == "SL HIT"),
+        "cancelled": sum(1 for s in signals if s.get("status") == "CANCELLED")
+    }
+
+    return jsonify(statistics), 200
+    
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
