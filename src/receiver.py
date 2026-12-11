@@ -136,7 +136,6 @@ def receive_signal():
     }), 200
 
 
-
 @app.route("/signals", methods=["GET"])
 def get_signals():
 
@@ -190,10 +189,28 @@ def get_signals():
             if signal.get("status", "").lower() == status.lower()
         ]
 
+    sort_order = request.args.get("sort", "newest").lower()
+
+    if sort_order == "newest":
+        signals.sort(
+            key=lambda signal: signal.get("received_at", ""),
+            reverse=True
+        )
+
+    elif sort_order == "oldest":
+        signals.sort(
+            key=lambda signal: signal.get("received_at", "")
+        )
+
+    else:
+        return jsonify({"error": "Invalid sort order"}), 400
+
     return jsonify({
         "count": len(signals),
         "signals": signals
     }), 200
+
+
 
 @app.route("/signals/<signal_id>/status", methods=["PUT"])
 def update_signal_status(signal_id):
@@ -281,6 +298,6 @@ def get_statistics():
     }
 
     return jsonify(statistics), 200
-    
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
